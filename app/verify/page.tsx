@@ -16,6 +16,7 @@ const phaseInfo: Record<string, { name: string, capability: string, color: strin
   'N': { name: 'Navigation', capability: 'Navigation Expertise', color: 'bg-blue-500' },
   'A': { name: 'Action & Execution', capability: 'Execution Mastery', color: 'bg-indigo-500' },
   'L': { name: 'Leadership Identity', capability: 'Leadership Identity', color: 'bg-violet-500' },
+  'C': { name: 'Course Completion', capability: 'Leadership Reboot', color: 'bg-amber-500' },
 }
 
 interface VerificationResult {
@@ -45,7 +46,7 @@ async function verifyCertificate(certificateNumber: string): Promise<Verificatio
 
   // Validate phase
   if (!phaseInfo[phase]) {
-    return { valid: false, message: `Invalid phase code "${phase}". Valid phases are: S, I, G, N, A, L.` }
+    return { valid: false, message: `Invalid phase code "${phase}". Valid codes are: S, I, G, N, A, L, C.` }
   }
 
   // Decode timestamp
@@ -107,6 +108,7 @@ async function verifyCertificate(certificateNumber: string): Promise<Verificatio
     'N': 60,  // Days 46-60
     'A': 75,  // Days 61-75
     'L': 90,  // Days 76-90
+    'C': 90,  // Full program
   }
 
   const requiredDay = phaseRequirements[phase]
