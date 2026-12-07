@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
+import { CourseCompletionCard } from "@/components/dashboard/course-completion-card"
 import type { User } from "@supabase/supabase-js"
 
 interface Profile {
@@ -235,12 +236,40 @@ export function CertificatesView({
   }
 
   // Generate a verifiable certificate number
-  const generateCertificateNumber = (milestone: typeof milestones[0], odId: string) => {
-    const phaseCode = milestone.phase
+  const generateCertificateNumber = (code: string, userId: string) => {
     const timestamp = Date.now().toString(36).toUpperCase()
-    const userHash = odId.slice(0, 8).toUpperCase()
-    return `LR-${phaseCode}-${timestamp}-${userHash}`
+    const userHash = userId.slice(0, 8).toUpperCase()
+    return `LR-${code}-${timestamp}-${userHash}`
   }
+
+  interface CertificateSpec {
+    code: string
+    title: string
+    achievement: string
+    outcome: string
+    completedThroughIndex: number
+    fileName: string
+  }
+
+  const phaseCertificateSpec = (milestone: typeof milestones[0]): CertificateSpec => ({
+    code: milestone.phase,
+    title: 'Certificate of Achievement',
+    achievement: `Phase ${milestone.phase}: ${milestone.capability}`,
+    outcome: milestone.outcome,
+    completedThroughIndex: milestones.findIndex(m => m.id === milestone.id),
+    fileName: `${milestone.capability.replace(/\s+/g, '-')}-Certificate.png`,
+  })
+
+  const completionCertificateSpec: CertificateSpec = {
+    code: 'C',
+    title: 'Certificate of Completion',
+    achievement: 'Leadership Reboot',
+    outcome: 'All six SIGNAL executive milestones mastered across the full 90-day program.',
+    completedThroughIndex: milestones.length - 1,
+    fileName: 'Leadership-Reboot-Completion-Certificate.png',
+  }
+
+  const isProgramComplete = earnedMilestones.length === milestones.length
 
   // SIGNAL phase colors for the journey map
   const signalColors: Record<string, string> = {
@@ -253,14 +282,14 @@ export function CertificatesView({
   }
 
   // Handle certificate download
-  const handleDownloadCertificate = async (milestone: typeof milestones[0], profile: Profile | null) => {
+  const handleDownloadCertificate = async (spec: CertificateSpec, profile: Profile | null) => {
     const userName = profile?.full_name || 'Leadership Professional'
     const completionDate = new Date().toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric'
     })
-    const certificateNumber = generateCertificateNumber(milestone, user.id)
+    const certificateNumber = generateCertificateNumber(spec.code, user.id)
 
     // Create a canvas for the certificate
     const canvas = document.createElement('canvas')
@@ -334,7 +363,7 @@ export function CertificatesView({
     ctx.fillStyle = '#0f172a'
     ctx.font = '54px Georgia, "Times New Roman", serif'
     ctx.textAlign = 'center'
-    ctx.fillText('Certificate of Achievement', contentX, titleY)
+    ctx.fillText(spec.title, contentX, titleY)
 
     // Teal accent line under title
     ctx.strokeStyle = '#0d9488'
@@ -376,10 +405,10 @@ export function CertificatesView({
     // Phase text with gold underline accent (no solid background)
     ctx.fillStyle = '#0f172a'
     ctx.font = 'bold 32px Georgia, "Times New Roman", serif'
-    ctx.fillText(`Phase ${milestone.phase}: ${milestone.capability}`, contentX, titleY + 340)
+    ctx.fillText(spec.achievement, contentX, titleY + 340)
     
     // Gold underline under phase text
-    const phaseTextWidth = ctx.measureText(`Phase ${milestone.phase}: ${milestone.capability}`).width
+    const phaseTextWidth = ctx.measureText(spec.achievement).width
     ctx.strokeStyle = '#b8964c'
     ctx.lineWidth = 3
     ctx.beginPath()
@@ -390,7 +419,7 @@ export function CertificatesView({
     // Outcome
     ctx.fillStyle = '#475569'
     ctx.font = 'italic 16px Georgia, "Times New Roman", serif'
-    ctx.fillText(`"${milestone.outcome}"`, contentX, titleY + 400)
+    ctx.fillText(`"${spec.outcome}"`, contentX, titleY + 400)
 
     // SIGNAL Journey - horizontal pills design
     const journeyY = titleY + 490
@@ -398,7 +427,7 @@ export function CertificatesView({
     const pillHeight = 36
     const pillSpacing = 95
     const journeyStartX = contentX - (5 * pillSpacing) / 2
-    const currentMilestoneIndex = milestones.findIndex(m => m.id === milestone.id)
+    const currentMilestoneIndex = spec.completedThroughIndex
 
     // Journey title
     ctx.fillStyle = '#94a3b8'
@@ -499,14 +528,14 @@ export function CertificatesView({
 
     // Download
     const link = document.createElement('a')
-    link.download = `${milestone.capability.replace(/\s+/g, '-')}-Certificate.png`
+    link.download = spec.fileName
     link.href = canvas.toDataURL('image/png')
     link.click()
   }
 
   // Handle certificate share - Opens LinkedIn Add Certification page
-  const handleShareCertificate = async (milestone: typeof milestones[0], profile: Profile | null) => {
-    const certificateNumber = generateCertificateNumber(milestone, user.id)
+  const handleShareCertificate = async (spec: CertificateSpec) => {
+    const certificateNumber = generateCertificateNumber(spec.code, user.id)
     
     // Get current date for issue date
     const now = new Date()
@@ -521,7 +550,7 @@ export function CertificatesView({
     // - certUrl: URL to verify the certificate
     // - certId: Certificate ID/number
     
-    const certName = encodeURIComponent(`Phase ${milestone.phase}: ${milestone.capability}`)
+    const certName = encodeURIComponent(spec.achievement)
     const orgName = encodeURIComponent('Leadership Reboot - Transformer Hub')
     const certUrl = typeof window !== 'undefined' 
       ? encodeURIComponent(`${window.location.origin}/verify?cert=${certificateNumber}`)
@@ -681,6 +710,15 @@ export function CertificatesView({
         </CardContent>
       </Card>
 
+      <CourseCompletionCard
+        isUnlocked={isProgramComplete}
+        earnedCount={earnedMilestones.length}
+        totalCount={milestones.length}
+        recipientName={profile?.full_name}
+        onDownload={() => handleDownloadCertificate(completionCertificateSpec, profile)}
+        onShare={() => handleShareCertificate(completionCertificateSpec)}
+      />
+
       {/* Leadership Milestones Grid */}
       <div>
         <div className="flex items-center justify-between mb-4">
@@ -789,7 +827,7 @@ export function CertificatesView({
                         variant="outline" 
                         size="sm" 
                         className="flex-1 h-8 text-xs bg-transparent"
-                        onClick={() => handleDownloadCertificate(milestone, profile)}
+                        onClick={() => handleDownloadCertificate(phaseCertificateSpec(milestone), profile)}
                       >
                         <Download className="mr-1.5 h-3.5 w-3.5" />
                         Download
@@ -798,7 +836,7 @@ export function CertificatesView({
                         variant="outline" 
                         size="sm" 
                         className="flex-1 h-8 text-xs bg-transparent"
-                        onClick={() => handleShareCertificate(milestone, profile)}
+                        onClick={() => handleShareCertificate(phaseCertificateSpec(milestone))}
                       >
                         <Share2 className="mr-1.5 h-3.5 w-3.5" />
                         Share
@@ -861,48 +899,6 @@ export function CertificatesView({
           </div>
         </CardContent>
       </Card>
-
-      {/* Full Certification - Premium Card */}
-      {earnedMilestones.length === milestones.length && (
-        <Card className="bg-gradient-to-br from-accent/10 via-primary/5 to-accent/10 border-2 border-accent/30 overflow-hidden">
-          <CardContent className="py-10 text-center relative">
-            {/* Subtle pattern background */}
-            <div className="absolute inset-0 opacity-5">
-              <div className="absolute inset-0" style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23000' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`
-              }} />
-            </div>
-            
-            <div className="relative">
-              <div className="flex items-center justify-center mb-6">
-                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-accent to-primary text-white shadow-lg">
-                  <Award className="h-10 w-10" />
-                </div>
-              </div>
-              <Badge className="mb-4 bg-accent/20 text-accent border-accent/30">
-                SIGNAL&trade; Leadership Certified
-              </Badge>
-              <h2 className="text-2xl font-bold mb-2">
-                Congratulations, {profile?.full_name || "Leader"}!
-              </h2>
-              <p className="text-muted-foreground max-w-lg mx-auto mb-6">
-                You have completed your 90-day leadership transformation journey. 
-                Your leadership capabilities have evolved from reactive to authoritative.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <Button size="lg" className="gap-2">
-                  <Download className="h-5 w-5" />
-                  Download Certificate
-                </Button>
-                <Button variant="outline" size="lg" className="gap-2">
-                  <Share2 className="h-5 w-5" />
-                  Share on LinkedIn
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Next Capability Unlock - when not complete */}
       {earnedMilestones.length < milestones.length && (
